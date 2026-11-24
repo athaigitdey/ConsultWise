@@ -17,6 +17,7 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String? get userRole => _userRole;
   bool get isLoggedIn => _currentUser != null;
+  bool get isEmailVerified => _currentUser?.emailVerified ?? false;
   Future<void> saveFcmToken() async {
   try {
     if (_currentUser == null) return;
@@ -64,6 +65,7 @@ class AuthProvider extends ChangeNotifier {
       await _currentUser!.updateDisplayName(
         name.trim(),
       );
+      await _currentUser!.sendEmailVerification();
       await _firestore
           .collection('users')
           .doc(_currentUser!.uid)
@@ -74,9 +76,25 @@ class AuthProvider extends ChangeNotifier {
         'roll': roll.trim(),
         'series': series.trim(),
         'department': department.trim(),
+        'isEmailVerified': false,
         'createdAt':
             FieldValue.serverTimestamp(),
       });
+      if (role.toLowerCase() == 'teacher') {
+        final teacherDoc = await _firestore
+            .collection('teachers')
+            .where('email', isEqualTo: email.trim())
+            .limit(1)
+            .get();
+        if (teacherDoc.docs.isEmpty) {
+          await _firestore.collection('teachers').doc(_currentUser!.uid).set({
+            'name': name.trim(),
+            'email': email.trim(),
+            'department': department.trim(),
+            'position': 'Faculty Member',
+          });
+        }
+      }
       _userRole = role;
       await saveFcmToken();
       await _currentUser!.reload();
@@ -169,6 +187,47 @@ class AuthProvider extends ChangeNotifier {
       return null;
     }
   }
+  Future<bool> sendVerificationEmail() async {
+    try {
+      _errorMessage = null;
+      _currentUser ??= _auth.currentUser;
+      if (_currentUser != null) {
+        await _currentUser!.sendEmailVerification();
+        return true;
+      }
+      return false;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = _getAuthErrorMessage(e);
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _errorMessage = 'Could not send verification email. Try again later.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> checkEmailVerified() async {
+    try {
+      _currentUser ??= _auth.currentUser;
+      if (_currentUser == null) return false;
+      await _currentUser!.reload();
+      _currentUser = _auth.currentUser;
+      if (_currentUser != null && _currentUser!.emailVerified) {
+        await _firestore
+            .collection('users')
+            .doc(_currentUser!.uid)
+            .set({'isEmailVerified': true}, SetOptions(merge: true));
+        notifyListeners();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('checkEmailVerified error: $e');
+      return false;
+    }
+  }
+
   Future<void> logout() async {
     await _auth.signOut();
     _currentUser = null;

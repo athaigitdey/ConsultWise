@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Teachers collection
+    match /teachers/{teacherId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Appointments collection
+    match /appointments/{appointmentId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Chats collection and messages subcollection
+    match /chats/{chatId} {
+      allow read, write: if isAuthenticated();
+
+      match /messages/{messageId} {
+        allow read, write: if isAuthenticated();
+      }
+    }
+
+    // Allow collectionGroup query for messages (used by backend or listeners)
+    match /{path=**}/messages/{messageId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Allow general access for authenticated users across collections
+    match /{document=**} {
+      allow read, write: if isAuthenticated();
+    }
+  }
+}

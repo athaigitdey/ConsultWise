@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/teacher_model.dart';
 import 'book_appointment.dart';
+import 'chat_screen.dart';
 
 class TeacherProfile extends StatelessWidget {
   final TeacherModel teacher;
@@ -79,6 +80,30 @@ class TeacherProfile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 17,
                   ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ChatScreen(
+                        peerId: teacher.id,
+                        peerName: teacher.name,
+                        peerRole: 'Teacher',
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text(
+                  'Message Teacher',
+                  style: TextStyle(fontSize: 17),
                 ),
               ),
             ),

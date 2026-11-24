@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../providers/auth_provider.dart';
+import '../providers/chat_provider.dart';
 import 'login_screen.dart';
 import 'teacher_availability.dart';
+import 'chat_list_screen.dart';
+import 'chat_screen.dart';
 
 class TeacherHome extends StatefulWidget {
   const TeacherHome({super.key});
@@ -226,6 +229,23 @@ class _TeacherHomeState extends State<TeacherHome> {
             ),
           ),
           actions: [
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChatScreen(
+                      peerId: studentId,
+                      peerName: student['name'] ?? 'Student',
+                      peerRole: 'Student',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.chat),
+              label: const Text('Message'),
+            ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
@@ -526,6 +546,31 @@ class _TeacherHomeState extends State<TeacherHome> {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: studentId.isEmpty
+                    ? null
+                    : () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ChatScreen(
+                              peerId: studentId,
+                              peerName: studentName,
+                              peerRole: 'Student',
+                            ),
+                          ),
+                        );
+                      },
+                icon: const Icon(
+                  Icons.chat_bubble_outline,
+                  color: Colors.blue,
+                ),
+                label: const Text('Message Student'),
+              ),
+            ),
             if (status == 'Pending') ...[
               const SizedBox(height: 12),
               Row(
@@ -583,6 +628,59 @@ class _TeacherHomeState extends State<TeacherHome> {
       appBar: AppBar(
         title: Text('$teacherName Dashboard'),
         actions: [
+          StreamBuilder<int>(
+            stream: Provider.of<ChatProvider>(context, listen: false)
+                .getUnreadChatsCountStream(
+                    Provider.of<AuthProvider>(context, listen: false)
+                            .currentUser
+                            ?.uid ??
+                        ''),
+            builder: (context, snapshot) {
+              final unreadCount = snapshot.data ?? 0;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    tooltip: 'Messages & Notifications',
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ChatListScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  if (unreadCount > 0)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        child: Text(
+                          '$unreadCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: logout,

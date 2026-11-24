@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../providers/auth_provider.dart';
 import 'login_screen.dart';
 import 'student_home.dart';
 import 'teacher_home.dart';
+import 'verify_email_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -26,6 +29,13 @@ class AuthGate extends StatelessWidget {
           return const LoginScreen();
         }
         final user = snapshot.data!;
+        // Ensure device FCM token is stored for notifications
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Provider.of<AuthProvider>(context, listen: false).saveFcmToken();
+        });
+        if (!user.emailVerified) {
+          return const VerifyEmailScreen();
+        }
         return FutureBuilder<DocumentSnapshot>(
           future: FirebaseFirestore.instance
               .collection('users')

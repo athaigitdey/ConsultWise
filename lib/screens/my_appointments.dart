@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/appointment_provider.dart';
 import '../models/appoinment_model.dart';
+import 'chat_screen.dart';
 
 class MyAppointments extends StatefulWidget {
   const MyAppointments({super.key});
@@ -357,28 +358,49 @@ class _MyAppointmentsState
               ],
             ),
             const SizedBox(height: 12),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: statusColor
-                    .withOpacity(0.12),
-                borderRadius:
-                    BorderRadius.circular(
-                  20,
+            Row(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor
+                        .withOpacity(0.12),
+                    borderRadius:
+                        BorderRadius.circular(
+                      20,
+                    ),
+                  ),
+                  child: Text(
+                    appointment.status,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontWeight:
+                          FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
-              child: Text(
-                appointment.status,
-                style: TextStyle(
-                  color: statusColor,
-                  fontWeight:
-                      FontWeight.bold,
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ChatScreen(
+                          peerId: appointment.teacherId,
+                          peerName: appointment.teacherName,
+                          peerRole: 'Teacher',
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                  label: const Text('Message'),
                 ),
-              ),
+              ],
             ),
           ],
         ),

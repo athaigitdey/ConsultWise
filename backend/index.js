@@ -143,6 +143,21 @@ async function getTeacherFcmToken(teacherId) {
     return null;
   }
 }
+async function getUserFcmToken(userId) {
+  try {
+    if (!userId) return null;
+    const directUser = await db.collection("users").doc(userId).get();
+    if (directUser.exists && directUser.data().fcmToken) {
+      return directUser.data().fcmToken;
+    }
+    const teacherToken = await getTeacherFcmToken(userId);
+    if (teacherToken) return teacherToken;
+    return await getStudentFcmToken(userId);
+  } catch (error) {
+    console.error("getUserFcmToken error:", error.message);
+    return null;
+  }
+}
 async function sendFcmNotification(
   token,
   title,
@@ -805,6 +820,97 @@ function startAppointmentListener() {
       }
     );
 }
+async function sendChatMessageNotification(chatId, chatData, chatRef) {
+  try {
+    let receiverId = chatData.receiverId;
+    if (!receiverId && Array.isArray(chatData.participants)) {
+      receiverId = chatData.participants.find((p) => p !== chatData.lastSenderId);
+    }
+    if (!receiverId) {
+      console.log("ChatMessage missing receiverId for chat:", chatId);
+      return;
+    }
+
+    const receiverToken = await getUserFcmToken(receiverId);
+    if (!receiverToken) {
+      console.log("Recipient FCM token not found for receiver:", receiverId);
+      return;
+    }
+
+    const senderName = chatData.lastSenderName || "New Message";
+    const text = chatData.lastMessage || "";
+    const senderId = chatData.lastSenderId || "";
+
+    const sent = await messaging.send({
+      token: receiverToken,
+      notification: {
+        title: `Message from ${senderName}`,
+        body: text,
+      },
+      data: {
+        type: "chat_message",
+        chatId: chatId,
+        senderId: senderId,
+        senderName: senderName,
+        receiverId: receiverId,
+        body: text,
+      },
+      android: {
+        priority: "high",
+        notification: {
+          channelId: "chat_notifications",
+          sound: "default",
+          priority: "high",
+          clickAction: "FLUTTER_NOTIFICATION_CLICK",
+        },
+      },
+    });
+
+    console.log(`Chat notification sent to ${receiverId}:`, sent);
+    if (chatRef) {
+      await chatRef.update({
+        notificationStatus: "sent",
+        notificationSentAt: FieldValue.serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    console.error("sendChatMessageNotification error:", error.message);
+  }
+}
+
+let chatListenerReady = false;
+function startChatMessageListener() {
+  console.log("Starting Firestore chat message listener on collection 'chats'...");
+  db.collection("chats")
+    .onSnapshot(
+      async (snapshot) => {
+        if (!chatListenerReady) {
+          chatListenerReady = true;
+          console.log(`Initial chats checked. Count: ${snapshot.size}`);
+          return;
+        }
+
+        const changes = snapshot.docChanges();
+        if (changes.length === 0) return;
+
+        for (const change of changes) {
+          if (change.type === "added" || change.type === "modified") {
+            const doc = change.doc;
+            const data = doc.data();
+            if (data.notificationStatus === "pending") {
+              console.log("Pending chat notification detected for chat:", doc.id);
+              await sendChatMessageNotification(doc.id, data, doc.ref);
+            }
+          }
+        }
+      },
+      (error) => {
+        console.error("Chat message listener error:", error.message);
+        setTimeout(startChatMessageListener, 10000);
+      }
+    );
+}
+
 let listenerReady = false;
 app.listen(
   PORT,
@@ -831,14 +937,12 @@ app.listen(
       "Reminder -> 1 hour before appointment"
     );
     console.log(
-      "No 10-second Firestore polling"
-    );
-    console.log(
-      "Old appointments ignored on startup"
+      "Chat messages -> Notification bar immediately"
     );
     console.log(
       "======================================"
     );
     startAppointmentListener();
+    startChatMessageListener();
   }
 );

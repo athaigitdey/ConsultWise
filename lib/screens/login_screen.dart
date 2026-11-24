@@ -4,6 +4,7 @@ import '../providers/auth_provider.dart';
 import 'register_screen.dart';
 import 'student_home.dart';
 import 'teacher_home.dart';
+import 'verify_email_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -54,6 +55,15 @@ class _LoginScreenState
       isLoading = false;
     });
     if (success) {
+      if (!auth.isEmailVerified) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const VerifyEmailScreen(),
+          ),
+        );
+        return;
+      }
       if (auth.userRole == 'Teacher') {
         Navigator.pushReplacement(
           context,
